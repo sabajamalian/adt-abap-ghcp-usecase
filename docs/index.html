@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A reproducible GitHub Copilot Agent and SAP ADT MCP demo presentation.">
+  <title>GitHub Copilot meets SAP ABAP</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("scoutTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      overflow: hidden;
+      background: var(--cp-bg);
+      color: var(--cp-text);
+      font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    button,
+    a {
+      font: inherit;
+    }
+
+    a {
+      color: var(--cp-link);
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid var(--cp-accent);
+      outline-offset: 3px;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .topbar {
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--cp-border);
+      background: var(--cp-bg-elevated);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .signal {
+      width: 12px;
+      height: 12px;
+      background: var(--cp-accent);
+      border-radius: 0.625rem;
+      flex: 0 0 auto;
+    }
+
+    .brand strong {
+      white-space: nowrap;
+    }
+
+    .eyebrow,
+    .mono,
+    code,
+    pre,
+    .counter {
+      font-family: Consolas, "Courier New", Courier, monospace;
+    }
+
+    .eyebrow {
+      color: var(--cp-accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .top-actions,
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .button {
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 0.625rem;
+      background: var(--cp-surface);
+      color: var(--cp-text);
+      cursor: pointer;
+    }
+
+    .button:hover {
+      border-color: var(--cp-accent);
+      color: var(--cp-accent);
+    }
+
+    .button.primary {
+      border-color: var(--cp-accent);
+      background: var(--cp-accent);
+      color: var(--cp-accent-fg);
+    }
+
+    .button.primary:hover {
+      background: var(--cp-accent-hover);
+      color: var(--cp-accent-fg);
+    }
+
+    .stage {
+      position: relative;
+      min-height: 0;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      overflow-y: auto;
+      padding: clamp(32px, 6vw, 88px);
+    }
+
+    .slide.active {
+      display: grid;
+      align-content: center;
+      animation: reveal 180ms ease-out;
+    }
+
+    @keyframes reveal {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .content {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+    }
+
+    h1 {
+      max-width: 920px;
+      margin-bottom: 24px;
+      font-size: clamp(2.8rem, 7vw, 6.8rem);
+      line-height: 0.96;
+      letter-spacing: -0.05em;
+    }
+
+    h2 {
+      max-width: 900px;
+      margin-bottom: 28px;
+      font-size: clamp(2.1rem, 4.8vw, 4.7rem);
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+
+    h3 {
+      margin-bottom: 12px;
+      font-size: 1.12rem;
+    }
+
+    .lede {
+      max-width: 760px;
+      color: var(--cp-text-soft);
+      font-size: clamp(1.1rem, 2vw, 1.55rem);
+      line-height: 1.5;
+    }
+
+    .accent {
+      color: var(--cp-accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      padding: 22px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-surface);
+      box-shadow: var(--cp-shadow);
+    }
+
+    .span-4 {
+      grid-column: span 4;
+    }
+
+    .span-5 {
+      grid-column: span 5;
+    }
+
+    .span-6 {
+      grid-column: span 6;
+    }
+
+    .span-7 {
+      grid-column: span 7;
+    }
+
+    .span-8 {
+      grid-column: span 8;
+    }
+
+    .span-12 {
+      grid-column: span 12;
+    }
+
+    .card p,
+    .card li {
+      color: var(--cp-text-soft);
+      line-height: 1.5;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    ul,
+    ol {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+
+    li + li {
+      margin-top: 8px;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(7, auto);
+      align-items: center;
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .node {
+      min-height: 112px;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 16px;
+      background: var(--cp-surface);
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .arrow {
+      color: var(--cp-accent);
+      font-size: 1.8rem;
+      font-weight: 700;
+    }
+
+    .terminal {
+      margin: 24px 0 0;
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 0.625rem;
+      background: var(--cp-bg-elevated);
+      color: var(--cp-text);
+      font-size: clamp(0.85rem, 1.4vw, 1rem);
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .terminal .prompt {
+      color: var(--cp-accent);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      color: var(--cp-text-soft);
+      font-size: 0.88rem;
+    }
+
+    .status::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 0.625rem;
+      background: var(--cp-success);
+      content: "";
+    }
+
+    .warning {
+      border-color: var(--cp-warning);
+    }
+
+    .hard-gate {
+      border-color: var(--cp-danger);
+    }
+
+    .takeaway {
+      margin-top: 24px;
+      padding: 18px 20px;
+      border: 1px solid var(--cp-accent);
+      border-radius: 0.625rem;
+      background: var(--cp-accent-soft);
+      font-size: 1.08rem;
+      line-height: 1.5;
+    }
+
+    .footer {
+      min-height: 64px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 24px;
+      border-top: 1px solid var(--cp-border);
+      background: var(--cp-bg-elevated);
+    }
+
+    .progress-track {
+      height: 5px;
+      overflow: hidden;
+      border-radius: 0.625rem;
+      background: var(--cp-border);
+    }
+
+    .progress {
+      width: 100%;
+      height: 100%;
+      background: var(--cp-accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease-out;
+    }
+
+    .counter {
+      color: var(--cp-text-muted);
+      font-size: 0.85rem;
+    }
+
+    .notes {
+      position: fixed;
+      right: 24px;
+      bottom: 80px;
+      z-index: 10;
+      width: min(520px, calc(100vw - 48px));
+      max-height: 45vh;
+      display: none;
+      overflow-y: auto;
+      padding: 20px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 16px;
+      background: var(--cp-panel-strong);
+      box-shadow: var(--cp-shadow);
+    }
+
+    .notes.visible {
+      display: block;
+    }
+
+    .notes p {
+      margin-bottom: 0;
+      color: var(--cp-text-soft);
+      line-height: 1.55;
+    }
+
+    .help {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: var(--cp-overlay);
+    }
+
+    .help.visible {
+      display: grid;
+    }
+
+    .help-panel {
+      width: min(560px, 100%);
+      padding: 28px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 16px;
+      background: var(--cp-panel-strong);
+      box-shadow: var(--cp-shadow);
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 28px;
+      padding: 3px 7px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 0.625rem;
+      background: var(--cp-surface-soft);
+      color: var(--cp-text);
+      font-family: Consolas, "Courier New", Courier, monospace;
+      text-align: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 860px) {
+      .topbar {
+        padding: 10px 14px;
+      }
+
+      .brand .eyebrow,
+      .top-actions .repo-link {
+        display: none;
+      }
+
+      .slide {
+        padding: 28px 18px;
+      }
+
+      .slide.active {
+        align-content: start;
+      }
+
+      .span-4,
+      .span-5,
+      .span-6,
+      .span-7,
+      .span-8 {
+        grid-column: span 12;
+      }
+
+      .flow {
+        grid-template-columns: 1fr;
+      }
+
+      .arrow {
+        transform: rotate(90deg);
+        text-align: center;
+      }
+
+      .footer {
+        grid-template-columns: auto 1fr auto;
+        padding: 8px 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="signal" aria-hidden="true"></span>
+        <strong>GitHub Copilot + SAP ABAP</strong>
+        <span class="eyebrow">Live system workflow</span>
+      </div>
+      <div class="top-actions">
+        <a class="button repo-link" href="https://github.com/sabajamalian/adt-abap-ghcp-usecase">Repository</a>
+        <button class="button" id="helpButton" type="button" aria-haspopup="dialog">Keys</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage" aria-live="polite">
+      <section class="slide active" data-title="GitHub Copilot meets SAP ABAP" data-notes="Open with the system, not the code. The proof is an agent moving through discovery, generation, review, activation, and tests against a live ABAP backend.">
+        <div class="content">
+          <div class="eyebrow">Reproducible demo kit</div>
+          <h1>Point Copilot at the <span class="accent">ABAP lifecycle</span>.</h1>
+          <p class="lede">GitHub Copilot Agent calls SAP ADT MCP tools from Visual Studio Code to generate, inspect, activate, and test a RAP application on a live SAP system.</p>
+          <div class="status">Repository, preflight, prompts, and fallback included</div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="What this demo proves" data-notes="This is a full workflow. Code generation is one step. The review, activation, backend feedback, and tests are the engineering system around it.">
+        <div class="content">
+          <div class="eyebrow">The claim</div>
+          <h2>The agent works inside a real delivery loop.</h2>
+          <div class="grid">
+            <article class="card span-7">
+              <h3>One live path</h3>
+              <ol>
+                <li>Discover backend RAP generators.</li>
+                <li>Generate Travel and Booking artifacts.</li>
+                <li>Review persistence, CDS, behavior, and services.</li>
+                <li>Activate objects and preserve failures.</li>
+                <li>Add a validation and run ABAP Unit tests.</li>
+              </ol>
+            </article>
+            <article class="card span-5">
+              <h3>Developer control stays visible</h3>
+              <p>Read-only discovery comes first. The presenter reviews each write payload or diff, approves the smallest change, and checks backend results.</p>
+              <div class="takeaway">Generation is cheap. Review, activation, and verification are the work.</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Architecture" data-notes="The ADT extension owns the local MCP server. There is no separate npm package or repository-level MCP process. The active ABAP destination gives ADT its backend context.">
+        <div class="content">
+          <div class="eyebrow">System path</div>
+          <h2>Four hops from prompt to ABAP backend.</h2>
+          <div class="flow" role="img" aria-label="Presenter to Copilot Agent to local ADT MCP server to SAP ADT extension to SAP ABAP system">
+            <div class="node">Presenter</div>
+            <div class="arrow" aria-hidden="true">›</div>
+            <div class="node">Copilot Agent</div>
+            <div class="arrow" aria-hidden="true">›</div>
+            <div class="node">ADT MCP<br><span class="mono">localhost:2236</span></div>
+            <div class="arrow" aria-hidden="true">›</div>
+            <div class="node">SAP ABAP<br><span class="mono">HTTPS</span></div>
+          </div>
+          <div class="takeaway">The SAP ADT extension registers the MCP server and creates its local bearer token. The repository stores neither SAP credentials nor that token.</div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Choose a tenant path" data-notes="Be direct about the entitlement boundary. A standard BTP trial is excellent for onboarding and ADT practice. The public material does not promise the Joule-backed generator capability in that trial.">
+        <div class="content">
+          <div class="eyebrow">Provisioning decision</div>
+          <h2>Pick the tenant path before installing tools.</h2>
+          <div class="grid">
+            <article class="card span-8">
+              <h3>Fastest complete path: SAP workshop or partner tenant</h3>
+              <p>Create an SAP Universal ID, join an SAP-led RAP130 workshop or obtain partner access, then request a Joule-enabled ABAP system with the Flight Reference Scenario and a personal developer user.</p>
+              <p><a href="https://github.com/SAP-samples/abap-platform-rap130">SAP RAP130 workshop source</a></p>
+            </article>
+            <article class="card span-4 warning">
+              <h3>Trial path</h3>
+              <p>Use SAP BTP trial for ABAP onboarding and HTTP destination practice. Continue to live generation only when the MCP generator hard gate passes.</p>
+            </article>
+            <article class="card span-12">
+              <h3>Durable path: your SAP BTP enterprise account</h3>
+              <p>Provision ABAP Environment in an entitled BTP subaccount. Obtain SAP Joule for Developers, ABAP AI capabilities through the BTP administrator, SAP account team, or partner. Public trial onboarding does not guarantee that entitlement.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Get the SAP tenant" data-notes="The repo cannot create a commercial SAP entitlement. It can tell the administrator exactly what the demo needs and verify the result.">
+        <div class="content">
+          <div class="eyebrow">SAP-side checklist</div>
+          <h2>Ask for capabilities, then test them.</h2>
+          <div class="grid">
+            <article class="card span-6">
+              <h3>Tenant administrator supplies</h3>
+              <ul>
+                <li>ABAP system HTTPS URL</li>
+                <li>Personal developer identity</li>
+                <li>Dedicated <code>Z*</code> package</li>
+                <li>Transport request when required</li>
+                <li>Unique three-character suffix</li>
+              </ul>
+            </article>
+            <article class="card span-6">
+              <h3>System capabilities</h3>
+              <ul>
+                <li>Joule for Developers, ABAP AI enabled</li>
+                <li>Flight Reference Scenario imported</li>
+                <li>Repository create and activate rights</li>
+                <li>RAP generator access</li>
+                <li>ABAP Unit test execution</li>
+              </ul>
+            </article>
+          </div>
+          <div class="takeaway">If ABAP Environment or Joule is missing from the BTP cockpit, the BTP administrator or SAP commercial channel must grant it.</div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Get presenter credentials" data-notes="Separate identities by system. The SAP browser session authenticates ADT. The GitHub session authenticates Copilot. No shared technical password belongs in this repository.">
+        <div class="content">
+          <div class="eyebrow">Identity setup</div>
+          <h2>The presenter needs two personal sign-ins.</h2>
+          <div class="grid">
+            <article class="card span-6">
+              <h3>SAP identity</h3>
+              <ol>
+                <li>Create an SAP Universal ID.</li>
+                <li>Accept the workshop or BTP subaccount invitation.</li>
+                <li>Activate the ABAP developer business user.</li>
+                <li>Open the system URL in a browser.</li>
+                <li>Verify package, activation, generator, and test rights.</li>
+              </ol>
+            </article>
+            <article class="card span-6">
+              <h3>GitHub identity</h3>
+              <ol>
+                <li>Create a GitHub account.</li>
+                <li>Enable an individual Copilot plan or receive a managed seat.</li>
+                <li>For Business or Enterprise, enable the MCP policy.</li>
+                <li>Sign in to GitHub from VS Code.</li>
+                <li>Confirm Copilot Agent mode is available.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Configure Visual Studio Code" data-notes="The destination must be added as a workspace folder. The extension activation and MCP startup depend on that active ABAP destination.">
+        <div class="content">
+          <div class="eyebrow">Workstation setup</div>
+          <h2>Connect ADT before opening Copilot.</h2>
+          <div class="grid">
+            <article class="card span-5">
+              <ol>
+                <li>Install VS Code 1.105.1 or later.</li>
+                <li>Install SAP ADT for VS Code.</li>
+                <li>Run <strong>ABAP: New Destination</strong>.</li>
+                <li>Choose HTTP and enter the system URL.</li>
+                <li>Add the destination and package to the workspace.</li>
+              </ol>
+            </article>
+            <article class="card span-7">
+              <pre class="terminal"><span class="prompt">// .vscode/settings.json</span>
+{
+  "adt.mcpServer.enabled": true
+}
+
+<span class="prompt">MCP: List Servers</span>
+ADT MCP Server  running
+
+<span class="prompt">Copilot Agent > Configure Tools</span>
+ADT MCP tools  enabled</pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Run the hard gate" data-notes="This is the go or no-go check. It proves the entitlement, system content, connection, local MCP server, and Copilot tool wiring in one read-only call.">
+        <div class="content">
+          <div class="eyebrow">Preflight</div>
+          <h2>One prompt decides whether the live demo runs.</h2>
+          <pre class="terminal"><span class="prompt">copilot-agent&gt;</span> List all available ABAP RAP generators using the MCP tool.
+Do not create or change any objects.</pre>
+          <div class="grid" style="margin-top: 16px;">
+            <article class="card span-6">
+              <h3 class="accent">Pass</h3>
+              <p>The result includes <strong>OData UI Service from Scratch</strong>. Continue to schema inspection and generation.</p>
+            </article>
+            <article class="card span-6 hard-gate">
+              <h3>Stop</h3>
+              <p>The generator is absent or the tool call fails. Use the pre-generated checkpoint and investigate entitlement, destination, workspace activation, or MCP policy after the presentation.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Live demo sequence" data-notes="Keep the core under twenty minutes. Publish and preview only when rehearsed. Debugging is a backup segment.">
+        <div class="content">
+          <div class="eyebrow">Runbook</div>
+          <h2>Move from read to write to proof.</h2>
+          <div class="grid">
+            <article class="card span-4">
+              <h3>1. Discover</h3>
+              <p>List generators and inspect the OData UI Service from Scratch schema.</p>
+            </article>
+            <article class="card span-8">
+              <h3>2. Generate</h3>
+              <p>Create Travel and Booking from <code>/DMO/TRAVEL_DATA</code> and <code>/DMO/BOOKING_DATA</code>. Review the final generator payload before approval.</p>
+            </article>
+            <article class="card span-7">
+              <h3>3. Review and activate</h3>
+              <p>Trace tables, CDS views, behavior, classes, service definition, and binding. Activate only the generated objects and preserve complete failures.</p>
+            </article>
+            <article class="card span-5">
+              <h3>4. Verify</h3>
+              <p>Add an end-date validation, activate affected objects, and run focused ABAP Unit tests.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Safety and fallback" data-notes="A live demo is a production system for the duration of the talk. Treat it with the same controls: limited scope, explicit writes, observability, and a rollback or checkpoint.">
+        <div class="content">
+          <div class="eyebrow">Operational discipline</div>
+          <h2>The fallback is part of the demo design.</h2>
+          <div class="grid">
+            <article class="card span-5 hard-gate">
+              <h3>Never</h3>
+              <ul>
+                <li>Target production.</li>
+                <li>Commit SAP credentials or MCP tokens.</li>
+                <li>Activate unrelated objects.</li>
+                <li>Hide partial failures.</li>
+              </ul>
+            </article>
+            <article class="card span-7">
+              <h3>Prepare</h3>
+              <ul>
+                <li>A package with generated and activated objects.</li>
+                <li>Recorded generator and test results.</li>
+                <li>Exact package, suffix, and prompt substitutions.</li>
+                <li>A tested Fiori preview only if it is part of the talk.</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Reproduce the workflow" data-notes="Close on the repository as executable evidence. The README contains provisioning paths. The preflight protects the stage. The prompts keep the workflow repeatable.">
+        <div class="content">
+          <div class="eyebrow">Start here</div>
+          <h2>Clone the repo. Run the preflight. Prove the tool chain.</h2>
+          <div class="grid">
+            <article class="card span-8">
+              <pre class="terminal"><span class="prompt">$</span> git clone https://github.com/sabajamalian/adt-abap-ghcp-usecase.git
+<span class="prompt">$</span> cd adt-abap-ghcp-usecase
+<span class="prompt">$</span> open README.md
+
+README.md                 tenant and credential paths
+docs/preflight.md         pass or fail gates
+docs/demo-script.md       presenter runbook
+docs/prompt-library.md    reusable prompts</pre>
+            </article>
+            <article class="card span-4">
+              <h3>Source material</h3>
+              <p><a href="https://github.com/SAP-samples/abap-platform-rap130">SAP RAP130</a></p>
+              <p><a href="https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode">SAP ADT for VS Code</a></p>
+              <p><a href="https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-ide/extend-copilot-chat-with-mcp">GitHub Copilot MCP docs</a></p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="controls">
+        <button class="button" id="prevButton" type="button" aria-label="Previous slide">Back</button>
+      </div>
+      <div>
+        <div class="progress-track" aria-hidden="true"><div class="progress" id="progress"></div></div>
+        <div class="counter" id="counter" aria-label="Slide number"></div>
+      </div>
+      <div class="controls" style="justify-content: flex-end;">
+        <button class="button primary" id="nextButton" type="button" aria-label="Next slide">Next</button>
+      </div>
+    </footer>
+  </div>
+
+  <aside class="notes" id="notes" aria-label="Presenter notes">
+    <div class="eyebrow">Presenter notes</div>
+    <p id="notesText"></p>
+  </aside>
+
+  <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="help-panel">
+      <div class="eyebrow">Controls</div>
+      <h3 id="helpTitle">Presentation keys</h3>
+      <p><kbd>→</kbd> or <kbd>Space</kbd> next slide</p>
+      <p><kbd>←</kbd> previous slide</p>
+      <p><kbd>Home</kbd> first slide, <kbd>End</kbd> last slide</p>
+      <p><kbd>N</kbd> presenter notes</p>
+      <p><kbd>F</kbd> fullscreen</p>
+      <p><kbd>?</kbd> this help</p>
+      <button class="button primary" id="closeHelpButton" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="sr-only" id="announcement" aria-live="assertive"></div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const progress = document.getElementById("progress");
+    const counter = document.getElementById("counter");
+    const notes = document.getElementById("notes");
+    const notesText = document.getElementById("notesText");
+    const help = document.getElementById("help");
+    const helpButton = document.getElementById("helpButton");
+    const shell = document.getElementById("shell");
+    const announcement = document.getElementById("announcement");
+    let current = 0;
+    let helpOpener = null;
+
+    function clamp(index) {
+      return Math.max(0, Math.min(slides.length - 1, index));
+    }
+
+    function indexFromHash() {
+      const value = Number.parseInt(window.location.hash.replace("#", ""), 10);
+      return Number.isFinite(value) ? clamp(value - 1) : 0;
+    }
+
+    function show(index, updateHash = true) {
+      current = clamp(index);
+      slides.forEach((slide, slideIndex) => {
+        const active = slideIndex === current;
+        slide.classList.toggle("active", active);
+        slide.setAttribute("aria-hidden", String(!active));
+      });
+      const slide = slides[current];
+      const title = slide.dataset.title || `Slide ${current + 1}`;
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      progress.style.transform = `scaleX(${(current + 1) / slides.length})`;
+      notesText.textContent = slide.dataset.notes || "No presenter notes for this slide.";
+      announcement.textContent = `${title}, slide ${current + 1} of ${slides.length}`;
+      document.title = `${title} | GitHub Copilot meets SAP ABAP`;
+      if (updateHash) {
+        history.replaceState(null, "", `#${current + 1}`);
+      }
+    }
+
+    function next() {
+      show(current + 1);
+    }
+
+    function previous() {
+      show(current - 1);
+    }
+
+    function toggleNotes() {
+      notes.classList.toggle("visible");
+    }
+
+    function toggleHelp(force) {
+      const visible = typeof force === "boolean" ? force : !help.classList.contains("visible");
+      help.classList.toggle("visible", visible);
+      shell.inert = visible;
+      notes.inert = visible;
+      if (visible) {
+        helpOpener = document.activeElement;
+        document.getElementById("closeHelpButton").focus();
+      } else if (helpOpener instanceof HTMLElement) {
+        helpOpener.focus();
+      }
+    }
+
+    async function toggleFullscreen() {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    }
+
+    document.getElementById("nextButton").addEventListener("click", next);
+    document.getElementById("prevButton").addEventListener("click", previous);
+    helpButton.addEventListener("click", () => toggleHelp(true));
+    document.getElementById("closeHelpButton").addEventListener("click", () => toggleHelp(false));
+    help.addEventListener("click", (event) => {
+      if (event.target === help) {
+        toggleHelp(false);
+      }
+    });
+
+    window.addEventListener("hashchange", () => show(indexFromHash(), false));
+    window.addEventListener("keydown", (event) => {
+      if (help.classList.contains("visible")) {
+        if (event.key === "Escape") {
+          toggleHelp(false);
+        } else if (event.key === "Tab") {
+          const focusable = Array.from(help.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])"));
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+        event.preventDefault();
+        next();
+      } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+        event.preventDefault();
+        previous();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        show(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        show(slides.length - 1);
+      } else if (event.key.toLowerCase() === "n") {
+        toggleNotes();
+      } else if (event.key.toLowerCase() === "f") {
+        toggleFullscreen();
+      } else if (event.key === "?") {
+        toggleHelp();
+      }
+    });
+
+    show(indexFromHash(), false);
+  </script>
+</body>
+</html>
